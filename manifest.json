@@ -1,0 +1,9 @@
+{
+  "name": "StoryForge AI",
+  "short_name": "StoryForge",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f8fb",
+  "theme_color": "#6d5dfc",
+  "icons": []
+}
