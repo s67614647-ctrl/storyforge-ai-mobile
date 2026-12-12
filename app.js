@@ -94,10 +94,21 @@ function revealResult() {
 
 function createScenes() {
   const clean = storyPrompt.value.trim();
-  const parts = clean.split(/[.!?]+/).map(part => part.trim()).filter(Boolean);
-  const base = parts.slice(0, 6);
-  while (base.length < 6) base.push(clean);
-  scenes = base.slice(0, 6).map((text, index) => ({
+  const chapters = [
+    `Chapter one: ${clean} Kahani ki shuruat ek shaant subah se hoti hai.`,
+    "Chapter two: Naye doston ki mulaqat hoti hai aur woh milkar ek raazdhishta pehchan dete hain.",
+    "Chapter three: Mushkil raste par woh ek purani map aur ek anokhi dharti ki taraf badhte hain.",
+    "Chapter four: Andheri haveli ke andar ek purana secret door khulta hai.",
+    "Chapter five: Sabse bada rokaavat samne aata hai, lekin himmat aur milkar koshish se ummeed banti hai.",
+    "Chapter six: Dost ek saath mushkil ka samna karte hain aur chhupa hua sach saamne aata hai.",
+    "Chapter seven: Ek sangeen faisla lena padta hai jo poori kahani ka mudda badal deta hai.",
+    "Chapter eight: Woh raasta dhoondhte hain jo har ek ko ghar aur nayi zindagi ki taraf le jaata hai.",
+    "Chapter nine: Mushkil ke baad rishte aur majboot hote hain aur woh ek naye mission ki tayyari karte hain.",
+    "Chapter ten: Aakhri imtihaan mein dost ek doosre par bharosa karte hain aur ujala jeet jaata hai.",
+    "Chapter eleven: Jeet ke baad sab phir ek shaant, khoobsurat duniya mein lautte hain.",
+    "Chapter twelve: Kahani ka ant ek naye sapne ke vaade ke saath hota hai: agla adventure abhi baaki hai."
+  ];
+  scenes = chapters.map((text, index) => ({
     title: `Scene ${index + 1}`,
     text
   }));
@@ -144,7 +155,7 @@ document.querySelector("#playBtn").addEventListener("click", () => {
     : '<svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5z"/></svg>';
   if (playing) {
     currentScene = 0;
-    speakScene(0);
+    speakFullStory();
     playTimer = setInterval(() => {
       elapsed += 1;
       if (elapsed > selectedDuration) elapsed = 0;
@@ -152,10 +163,6 @@ document.querySelector("#playBtn").addEventListener("click", () => {
       document.querySelector("#timelineFill").style.width = `${(elapsed / selectedDuration) * 100}%`;
       const sceneIndex = Math.min(scenes.length - 1, Math.floor((elapsed / selectedDuration) * scenes.length));
       showScene(sceneIndex);
-      if (sceneIndex !== currentScene) {
-        currentScene = sceneIndex;
-        speakScene(sceneIndex);
-      }
     }, 1000);
   } else {
     clearInterval(playTimer);
@@ -170,37 +177,116 @@ function showScene(index) {
   );
 }
 
-function speakScene(index) {
-  if (!("speechSynthesis" in window) || !scenes[index]) return;
+function speakFullStory() {
+  if (!("speechSynthesis" in window) || !scenes.length) return;
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(scenes[index].text);
-  utterance.lang = "hi-IN";
-  utterance.rate = 0.92;
-  window.speechSynthesis.speak(utterance);
+  const text = scenes.map(scene => scene.text).join(". ");
+  const chunks = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+  chunks.forEach((chunk, index) => {
+    const utterance = new SpeechSynthesisUtterance(chunk.trim());
+    utterance.lang = "hi-IN";
+    utterance.rate = 0.82;
+    utterance.pitch = index % 3 === 0 ? 1 : 0.95;
+    utterance.volume = 1;
+    window.speechSynthesis.speak(utterance);
+  });
 }
 
 exportBtn.addEventListener("click", () => {
-  const project = {
-    title: "The Lost Observer",
-    prompt: storyPrompt.value,
-    style: selectedStyle,
-    durationSeconds: selectedDuration,
-    language: "Hindi",
-    scenes,
-    generatedAt: new Date().toISOString()
-  };
-  const html = `<!doctype html><meta charset="utf-8"><title>${project.title}</title>
-<style>body{margin:0;background:#111;color:#fff;font-family:Arial}main{height:100vh;display:grid;place-items:center}section{text-align:center}h1{font-size:clamp(28px,7vw,72px)}p{max-width:700px;font-size:20px;line-height:1.6;margin:auto}</style>
-<main><section><h1>${project.title}</h1><p>${project.prompt}</p><pre style="text-align:left">${JSON.stringify(project, null, 2)}</pre></section></main>`;
-  const blob = new Blob([html], { type: "text/html" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "storyforge-project.html";
-  link.click();
-  URL.revokeObjectURL(url);
-  showToast("Project file export ho gayi");
+  renderAndDownloadVideo();
 });
+
+async function renderAndDownloadVideo() {
+  if (!scenes.length) {
+    showToast("Pehle Generate video dabayein");
+    return;
+  }
+  if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) {
+    showToast("Is browser mein video export supported nahi hai");
+    return;
+  }
+
+  exportBtn.disabled = true;
+  exportBtn.innerHTML = "Rendering 0%";
+  const canvas = document.createElement("canvas");
+  canvas.width = 1280;
+  canvas.height = 720;
+  const ctx = canvas.getContext("2d");
+  const stream = canvas.captureStream(30);
+  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+    ? "video/webm;codecs=vp9"
+    : "video/webm";
+  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+  const chunks = [];
+  recorder.ondataavailable = event => {
+    if (event.data.size) chunks.push(event.data);
+  };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: "video/webm" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "storyforge-ai-video.webm";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    exportBtn.disabled = false;
+    exportBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Export';
+    showToast("Video download start ho gayi");
+  };
+
+  recorder.start();
+  const previewSeconds = 24;
+  const sceneSeconds = previewSeconds / scenes.length;
+  for (let index = 0; index < scenes.length; index++) {
+    await drawExportScene(ctx, canvas, index, scenes[index], sceneSeconds);
+    exportBtn.innerHTML = `Rendering ${Math.round(((index + 1) / scenes.length) * 100)}%`;
+  }
+  recorder.stop();
+  stream.getTracks().forEach(track => track.stop());
+}
+
+async function drawExportScene(ctx, canvas, index, scene, seconds) {
+  const start = performance.now();
+  const duration = seconds * 1000;
+  while (performance.now() - start < duration) {
+    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    gradient.addColorStop(0, ["#1d315e", "#6e4e78", "#355d62"][index % 3]);
+    gradient.addColorStop(1, ["#b37a65", "#5b7d8c", "#b49a66"][index % 3]);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = "#ffffff";
+    for (let star = 0; star < 45; star++) {
+      const x = (star * 97 + index * 53) % canvas.width;
+      const y = (star * 61 + index * 37) % canvas.height;
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = "rgba(12,18,33,.72)";
+    ctx.fillRect(70, 510, 1140, 145);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 24px Arial";
+    ctx.fillText(scene.title.toUpperCase(), 105, 555);
+    ctx.font = "500 34px Arial";
+    const words = scene.text.split(" ");
+    let line = "";
+    let y = 605;
+    for (const word of words) {
+      const test = line + word + " ";
+      if (ctx.measureText(test).width > 1040) {
+        ctx.fillText(line.trim(), 105, y);
+        line = word + " ";
+        y += 42;
+      } else line = test;
+    }
+    ctx.fillText(line.trim(), 105, y);
+    await new Promise(resolve => setTimeout(resolve, 33));
+  }
+}
 
 function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
