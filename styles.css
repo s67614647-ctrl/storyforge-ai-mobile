@@ -78,6 +78,7 @@ button { cursor: pointer; }
 .segmented button { border:0;background:none;border-radius:7px;color:#858995;font-size:11px;font-weight:700; }
 .segmented button.active { background:#eeecff;color:#6655e9; }
 .select { width:100%;height:42px;border:1px solid var(--line);background:#fff;border-radius:9px;display:flex;align-items:center;padding:0 11px;gap:8px;color:#4a4d58;font-size:12px; }
+select.select { display:block; appearance:auto; padding:0 10px; outline-color:#7968f3; }
 .select b { flex:1;text-align:left; }.select svg { width:15px;fill:none;stroke:#777b88;stroke-width:2; }.flag { font-size:16px; }
 .generate { width:100%;height:49px;border:0;border-radius:10px;background:linear-gradient(135deg,#7464f4,#5d4ee7);color:#fff;margin-top:26px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:800;box-shadow:0 10px 24px #6654e82b;transition:.2s; }
 .generate:hover { transform:translateY(-1px);box-shadow:0 14px 28px #6654e83d; }

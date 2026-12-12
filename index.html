@@ -74,8 +74,10 @@
               </div>
             </div>
             <div class="setting">
-              <label for="language">Language & voice</label>
-              <button class="select" id="language"><span class="flag">🇮🇳</span><b>Hindi</b><svg viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></svg></button>
+              <label for="voiceChoice">Narrator voice</label>
+              <select class="select" id="voiceChoice" aria-label="Narrator voice">
+                <option value="">Loading available voices…</option>
+              </select>
             </div>
           </div>
 
@@ -120,6 +122,6 @@
     </main>
 
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261212c"></script>
+    <script src="app.js?v=20261212d"></script>
   </body>
 </html>

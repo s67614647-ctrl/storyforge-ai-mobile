@@ -19,11 +19,64 @@ let currentScene = -1;
 let speechChunks = [];
 let speechIndex = 0;
 let speechResumeTimer = null;
+let selectedVoice = "";
+let exportProgressTimer = null;
+const voiceChoice = document.querySelector("#voiceChoice");
 
 charCount.textContent = storyPrompt.value.length;
 storyPrompt.addEventListener("input", () => {
   charCount.textContent = storyPrompt.value.length;
 });
+
+function updateVoiceChoices(voices, source) {
+  const previous = selectedVoice;
+  const available = voices.filter(voice => voice.lang?.toLowerCase().startsWith("hi"));
+  const options = available.length ? available : voices;
+  voiceChoice.replaceChildren();
+  if (!options.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "System default voice";
+    voiceChoice.append(option);
+    selectedVoice = "";
+    return;
+  }
+  options.forEach(voice => {
+    const option = document.createElement("option");
+    option.value = voice.name;
+    option.textContent = `${voice.name} (${voice.lang})${source === "Android" ? " · Phone" : ""}`;
+    voiceChoice.append(option);
+  });
+  selectedVoice = options.some(voice => voice.name === previous) ? previous : options[0].name;
+  voiceChoice.value = selectedVoice;
+}
+
+voiceChoice.addEventListener("change", () => {
+  selectedVoice = voiceChoice.value;
+});
+
+function refreshAvailableVoices() {
+  if (window.AndroidFiles?.getVoices) {
+    try {
+      updateVoiceChoices(JSON.parse(window.AndroidFiles.getVoices()), "Android");
+      return;
+    } catch (error) {
+      console.error("Could not read Android voices", error);
+    }
+  }
+  if ("speechSynthesis" in window) {
+    updateVoiceChoices(window.speechSynthesis.getVoices(), "Browser");
+  }
+}
+
+window.updateNativeVoices = voices => {
+  const list = typeof voices === "string" ? JSON.parse(voices) : voices;
+  updateVoiceChoices(list, "Android");
+};
+refreshAvailableVoices();
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.addEventListener("voiceschanged", refreshAvailableVoices);
+}
 
 document.querySelectorAll(".style-card").forEach(card => {
   card.addEventListener("click", () => {
@@ -228,7 +281,7 @@ document.querySelector("#playBtn").addEventListener("click", () => {
   if (playing) {
     currentScene = 0;
     if (window.AndroidFiles?.playStoryAudio) {
-      window.AndroidFiles.playStoryAudio(scenes.map(scene => scene.text).join(". "));
+      window.AndroidFiles.playStoryAudio(scenes.map(scene => scene.text).join(". "), selectedVoice);
     } else {
       speakFullStory();
     }
@@ -262,7 +315,8 @@ function speakFullStory() {
   speechChunks = text.match(/[\s\S]{1,180}(?:\s|$)/g) || [text];
   speechIndex = 0;
   const voices = window.speechSynthesis.getVoices();
-  const hindiVoice = voices.find(voice => voice.lang.toLowerCase().startsWith("hi"));
+  const hindiVoice = voices.find(voice => voice.name === selectedVoice)
+    || voices.find(voice => voice.lang.toLowerCase().startsWith("hi"));
   function speakNext() {
     if (!playing || speechIndex >= speechChunks.length) return;
     const utterance = new SpeechSynthesisUtterance(speechChunks[speechIndex++].trim());
@@ -295,7 +349,7 @@ exportAudioBtn.addEventListener("click", () => {
     return;
   }
   if (window.AndroidFiles?.saveStoryAudio) {
-    window.AndroidFiles.saveStoryAudio(scenes.map(scene => scene.text).join(". "));
+    window.AndroidFiles.saveStoryAudio(scenes.map(scene => scene.text).join(". "), selectedVoice);
     showToast("Audio parts Downloads folder mein save ho rahe hain");
   } else {
     showToast("Audio file save karne ke liye Android app use karein; Play se voice sun sakte hain");
@@ -373,7 +427,8 @@ async function renderAndDownloadVideo() {
   }
 
   exportBtn.disabled = true;
-  exportBtn.innerHTML = "Rendering 0%";
+  exportBtn.innerHTML = "Video 0%";
+  window.AndroidFiles?.setKeepScreenOn?.(true);
   const canvas = document.createElement("canvas");
   canvas.width = 854;
   canvas.height = 480;
@@ -388,22 +443,31 @@ async function renderAndDownloadVideo() {
     if (event.data.size) chunks.push(event.data);
   };
   recorder.onstop = () => {
+    clearInterval(exportProgressTimer);
     const blob = new Blob(chunks, { type: "video/webm" });
     downloadBlob(blob, "storyforge-ai-video.webm");
     exportBtn.disabled = false;
     exportBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Export';
     showToast("Video download start ho gayi");
+    window.AndroidFiles?.setKeepScreenOn?.(false);
   };
 
   recorder.onerror = () => {
+    clearInterval(exportProgressTimer);
     exportBtn.disabled = false;
     exportBtn.innerHTML = "Video";
     showToast("Video export fail hua; dobara try karein");
     stream.getTracks().forEach(track => track.stop());
+    window.AndroidFiles?.setKeepScreenOn?.(false);
   };
   recorder.start(1000);
   const sceneSeconds = selectedDuration / scenes.length;
   showToast(`Video ${formatTime(selectedDuration)} ka hoga. Render ko poora hone dein.`);
+  const renderStarted = performance.now();
+  exportProgressTimer = setInterval(() => {
+    const progress = Math.min(99, Math.floor(((performance.now() - renderStarted) / (selectedDuration * 1000)) * 100));
+    exportBtn.innerHTML = `Video ${progress}%`;
+  }, 1000);
   try {
     for (let index = 0; index < scenes.length; index++) {
       await drawExportScene(ctx, canvas, index, scenes[index], sceneSeconds);
@@ -418,6 +482,7 @@ async function renderAndDownloadVideo() {
     exportBtn.disabled = false;
     exportBtn.innerHTML = "Video";
     showToast("Video export fail hua; dobara try karein");
+    window.AndroidFiles?.setKeepScreenOn?.(false);
   }
 }
 

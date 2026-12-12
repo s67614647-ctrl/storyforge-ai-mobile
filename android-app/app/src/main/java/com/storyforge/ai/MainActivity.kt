@@ -25,6 +25,8 @@ import java.io.OutputStream
 import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -44,20 +46,25 @@ class MainActivity : Activity() {
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) = Unit
                     override fun onError(id: String?) {
-                        runOnUiThread {
-                            toastPage("Audio part nahi bana. Phone ka Hindi TTS voice check karein.")
-                            speakNextAudioPart()
+                        if (id?.startsWith("storyforge-audio-") == true) {
+                            runOnUiThread {
+                                toastPage("Audio part nahi bana. Phone ka Hindi TTS voice check karein.")
+                                speakNextAudioPart()
+                            }
                         }
                     }
                     override fun onDone(id: String?) {
-                        val file = id?.let { File(cacheDir, "$it.wav") }
-                        if (file != null && file.exists()) {
-                            saveToDownloads(file.readBytes(), file.name, "audio/wav")
-                            file.delete()
+                        if (id?.startsWith("storyforge-audio-") == true) {
+                            val file = File(cacheDir, "$id.wav")
+                            if (file.exists()) {
+                                saveToDownloads(file.readBytes(), file.name, "audio/wav")
+                                file.delete()
+                            }
+                            runOnUiThread { speakNextAudioPart() }
                         }
-                        runOnUiThread { speakNextAudioPart() }
                     }
                 })
+                publishVoices()
             }
         }
 
@@ -73,6 +80,10 @@ class MainActivity : Activity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                publishVoices()
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
                 val uri = Uri.parse(url)
                 if (uri.host == "s67614647-ctrl.github.io") return false
@@ -146,6 +157,17 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun getVoices(): String = voicesJson()
+
+        @JavascriptInterface
+        fun setKeepScreenOn(enabled: Boolean) {
+            runOnUiThread {
+                if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+
+        @JavascriptInterface
         fun downloadUrl(url: String, name: String) {
             try {
                 val uri = Uri.parse(url)
@@ -165,38 +187,40 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun saveStoryAudio(text: String) {
+        fun saveStoryAudio(text: String, voiceName: String) {
             runOnUiThread {
                 if (!ttsReady || tts == null) {
                     toastPage("Phone ka Text-to-speech abhi ready nahi hai.")
                     return@runOnUiThread
                 }
-
-                @JavascriptInterface
-                fun playStoryAudio(text: String) {
-                    runOnUiThread {
-                        if (!ttsReady || tts == null) {
-                            toastPage("Phone ka Text-to-speech abhi ready nahi hai.")
-                            return@runOnUiThread
-                        }
-                        tts?.stop()
-                        text.chunked(2400).map(String::trim).filter(String::isNotEmpty).forEachIndexed { index, part ->
-                            val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                            tts?.speak(part, mode, Bundle(), "storyforge-play-$index")
-                        }
-                    }
-                }
-
-                @JavascriptInterface
-                fun stopStoryAudio() {
-                    runOnUiThread { tts?.stop() }
-                }
+                applyVoice(voiceName)
                 audioQueue.clear()
                 text.chunked(2400).map(String::trim).filter(String::isNotEmpty).forEach(audioQueue::add)
                 audioIndex = 0
                 speakNextAudioPart()
                 toastPage("Audio Downloads/StoryForge mein save ho raha hai.")
             }
+        }
+
+        @JavascriptInterface
+        fun playStoryAudio(text: String, voiceName: String) {
+            runOnUiThread {
+                if (!ttsReady || tts == null) {
+                    toastPage("Phone ka Text-to-speech abhi ready nahi hai.")
+                    return@runOnUiThread
+                }
+                applyVoice(voiceName)
+                tts?.stop()
+                text.chunked(2400).map(String::trim).filter(String::isNotEmpty).forEachIndexed { index, part ->
+                    val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                    tts?.speak(part, mode, Bundle(), "storyforge-play-$index")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopStoryAudio() {
+            runOnUiThread { tts?.stop() }
         }
     }
 
@@ -212,6 +236,33 @@ class MainActivity : Activity() {
         if (result == TextToSpeech.ERROR) {
             toastPage("Audio conversion start nahi hui.")
             audioQueue.clear()
+        }
+    }
+
+    private fun applyVoice(name: String) {
+        val voice = tts?.voices?.firstOrNull { it.name == name }
+        if (voice != null) {
+            tts?.voice = voice
+            tts?.language = voice.locale
+        } else {
+            tts?.language = Locale("hi", "IN")
+        }
+    }
+
+    private fun voicesJson(): String {
+        val voices = tts?.voices.orEmpty().sortedBy { it.locale.language != "hi" }.map { voice ->
+            JSONObject().put("name", voice.name).put("lang", voice.locale.toLanguageTag())
+        }
+        return JSONArray(voices).toString()
+    }
+
+    private fun publishVoices() {
+        if (!::webView.isInitialized || !ttsReady) return
+        webView.post {
+            webView.evaluateJavascript(
+                "window.updateNativeVoices && window.updateNativeVoices(${voicesJson()})",
+                null
+            )
         }
     }
 
@@ -261,6 +312,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        openDownloads.values.forEach { pending ->
+            try { pending.first.close() } catch (_: Exception) { }
+            pending.second?.let { contentResolver.delete(it, null, null) }
+        }
+        openDownloads.clear()
         tts?.stop()
         tts?.shutdown()
         webView.destroy()
