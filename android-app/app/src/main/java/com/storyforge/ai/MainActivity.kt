@@ -240,12 +240,28 @@ class MainActivity : Activity() {
     }
 
     private fun applyVoice(name: String) {
-        val voice = tts?.voices?.firstOrNull { it.name == name }
+        val selected = name.lowercase(Locale.ROOT)
+        val voicePattern = if (selected == "male") {
+            Regex("male|masculine|man", RegexOption.IGNORE_CASE)
+        } else {
+            Regex("female|feminine|woman", RegexOption.IGNORE_CASE)
+        }
+        val voice = if (selected == "default") null else tts?.voices
+            ?.filter { it.locale.language == "hi" }
+            ?.firstOrNull { voicePattern.containsMatchIn(it.name) }
         if (voice != null) {
             tts?.voice = voice
             tts?.language = voice.locale
+            tts?.setPitch(1.0f)
         } else {
             tts?.language = Locale("hi", "IN")
+            tts?.setPitch(
+                when (selected) {
+                    "male" -> 0.82f
+                    "female" -> 1.18f
+                    else -> 1.0f
+                }
+            )
         }
     }
 
@@ -282,9 +298,10 @@ class MainActivity : Activity() {
 
     private fun createDownload(fileName: String, mime: String): Pair<OutputStream, Uri?> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val normalizedMime = mime.substringBefore(';').ifBlank { "application/octet-stream" }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/StoryForge")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }

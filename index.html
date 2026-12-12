@@ -68,16 +68,20 @@
             <div class="setting">
               <label>Duration</label>
               <div class="segmented" id="durationOptions">
-                <button data-duration="30">30 sec</button>
+                <button class="active" data-duration="30">30 sec</button>
                 <button data-duration="60">1 min</button>
-                <button class="active" data-duration="1200">20 min</button>
+                <button data-duration="1200">20 min</button>
               </div>
+              <small class="voice-help">Short duration is quicker to test; 20 min render runs for 20 min.</small>
             </div>
             <div class="setting">
               <label for="voiceChoice">Narrator voice</label>
               <select class="select" id="voiceChoice" aria-label="Narrator voice">
-                <option value="">Loading available voices…</option>
+                <option value="female">Woman voice</option>
+                <option value="male">Man voice</option>
+                <option value="default">Phone default</option>
               </select>
+              <small class="voice-help" id="voiceHelp">Uses your phone's Hindi voice; tone adjusts if needed.</small>
             </div>
           </div>
 
@@ -107,7 +111,7 @@
                 <button class="play" id="playBtn" aria-label="Play"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5z"/></svg></button>
                 <span id="timeLabel">0:00</span>
                 <div class="timeline"><span id="timelineFill"></span></div>
-                <span id="durationLabel">20:00</span>
+                <span id="durationLabel">0:30</span>
                 <button class="sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15 9c1 1 1 5 0 6M18 6c3 3 3 9 0 12"/></svg></button>
               </div>
             </div>
@@ -115,13 +119,13 @@
           </div>
           <div class="export-row">
             <button id="exportAudioBtn" disabled>Audio</button>
-            <button id="exportBtn" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Video</button>
+            <button id="exportBtn" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Export video</button>
           </div>
         </section>
       </div>
     </main>
 
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261212d"></script>
+    <script src="app.js?v=20261212e"></script>
   </body>
 </html>

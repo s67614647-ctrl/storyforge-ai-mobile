@@ -8,7 +8,7 @@ const exportBtn = document.querySelector("#exportBtn");
 const exportAudioBtn = document.querySelector("#exportAudioBtn");
 const toast = document.querySelector("#toast");
 let selectedStyle = "Realistic";
-let selectedDuration = 1200;
+let selectedDuration = 30;
 let playing = false;
 let playTimer = null;
 let elapsed = 0;
@@ -29,28 +29,13 @@ storyPrompt.addEventListener("input", () => {
 });
 
 function updateVoiceChoices(voices, source) {
-  const previous = selectedVoice;
   const available = voices.filter(voice => voice.lang?.toLowerCase().startsWith("hi"));
-  const options = available.length ? available : voices;
-  voiceChoice.replaceChildren();
-  if (!options.length) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "System default voice";
-    voiceChoice.append(option);
-    selectedVoice = "";
-    return;
-  }
-  options.forEach(voice => {
-    const option = document.createElement("option");
-    option.value = voice.name;
-    option.textContent = `${voice.name} (${voice.lang})${source === "Android" ? " · Phone" : ""}`;
-    voiceChoice.append(option);
-  });
-  selectedVoice = options.some(voice => voice.name === previous) ? previous : options[0].name;
-  voiceChoice.value = selectedVoice;
+  document.querySelector("#voiceHelp").textContent = available.length
+    ? `${available.length} Hindi voice(s) available. Woman/Man tone is selectable.`
+    : "Hindi phone voice will be used; Woman/Man tone adjusts pitch.";
 }
 
+selectedVoice = voiceChoice.value;
 voiceChoice.addEventListener("change", () => {
   selectedVoice = voiceChoice.value;
 });
@@ -130,7 +115,8 @@ generateBtn.addEventListener("click", async () => {
     revealResult();
     await loadFreeAIImages();
     generateBtn.querySelector("span").textContent = "Generate video";
-    showToast("Scenes taiyar hain. Play ya Video dabayein.");
+    showToast("Scenes taiyar; video render aur download ho raha hai.");
+    renderAndDownloadVideo();
   } catch (error) {
     console.error("Scene generation failed", error);
     showToast("Scenes nahi ban paye. Internet check karke dobara try karein.");
@@ -315,7 +301,8 @@ function speakFullStory() {
   speechChunks = text.match(/[\s\S]{1,180}(?:\s|$)/g) || [text];
   speechIndex = 0;
   const voices = window.speechSynthesis.getVoices();
-  const hindiVoice = voices.find(voice => voice.name === selectedVoice)
+  const wantedVoice = selectedVoice === "male" ? /male|man|masculine/i : /female|woman|feminine/i;
+  const hindiVoice = voices.find(voice => wantedVoice.test(voice.name))
     || voices.find(voice => voice.lang.toLowerCase().startsWith("hi"));
   function speakNext() {
     if (!playing || speechIndex >= speechChunks.length) return;
@@ -323,6 +310,7 @@ function speakFullStory() {
     utterance.lang = hindiVoice?.lang || "hi-IN";
     if (hindiVoice) utterance.voice = hindiVoice;
     utterance.rate = 0.9;
+    utterance.pitch = selectedVoice === "male" ? 0.82 : selectedVoice === "female" ? 1.18 : 1;
     utterance.volume = 1;
     utterance.onend = speakNext;
     utterance.onerror = event => {
@@ -434,9 +422,15 @@ async function renderAndDownloadVideo() {
   canvas.height = 480;
   const ctx = canvas.getContext("2d");
   const stream = canvas.captureStream(30);
-  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-    ? "video/webm;codecs=vp9"
-    : "video/webm";
+  const mime = ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"]
+    .find(type => MediaRecorder.isTypeSupported(type));
+  if (!mime) {
+    exportBtn.disabled = false;
+    exportBtn.innerHTML = "Export video";
+    showToast("Phone browser WebM video export support nahi karta.");
+    window.AndroidFiles?.setKeepScreenOn?.(false);
+    return;
+  }
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 450_000 });
   const chunks = [];
   recorder.ondataavailable = event => {
@@ -447,7 +441,7 @@ async function renderAndDownloadVideo() {
     const blob = new Blob(chunks, { type: "video/webm" });
     downloadBlob(blob, "storyforge-ai-video.webm");
     exportBtn.disabled = false;
-    exportBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Export';
+    exportBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Export video';
     showToast("Video download start ho gayi");
     window.AndroidFiles?.setKeepScreenOn?.(false);
   };
@@ -455,7 +449,7 @@ async function renderAndDownloadVideo() {
   recorder.onerror = () => {
     clearInterval(exportProgressTimer);
     exportBtn.disabled = false;
-    exportBtn.innerHTML = "Video";
+    exportBtn.innerHTML = "Export video";
     showToast("Video export fail hua; dobara try karein");
     stream.getTracks().forEach(track => track.stop());
     window.AndroidFiles?.setKeepScreenOn?.(false);
@@ -480,7 +474,7 @@ async function renderAndDownloadVideo() {
     if (recorder.state !== "inactive") recorder.stop();
     stream.getTracks().forEach(track => track.stop());
     exportBtn.disabled = false;
-    exportBtn.innerHTML = "Video";
+    exportBtn.innerHTML = "Export video";
     showToast("Video export fail hua; dobara try karein");
     window.AndroidFiles?.setKeepScreenOn?.(false);
   }
