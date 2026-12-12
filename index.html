@@ -49,10 +49,10 @@
 
           <div class="prompt-card">
             <label for="storyPrompt">Story prompt</label>
-            <textarea id="storyPrompt" maxlength="1000" placeholder="Apni kahani likhein ya idea batayein...">Ek nanha astronaut apne khoobsurat alien dost ke saath Mars par ek purani haveli dhoondhta hai.</textarea>
+            <textarea id="storyPrompt" maxlength="100000" placeholder="Apni kahani likhein ya idea batayein...">Ek nanha astronaut apne khoobsurat alien dost ke saath Mars par ek purani haveli dhoondhta hai.</textarea>
             <div class="prompt-footer">
               <button class="magic-btn" id="enhanceBtn"><svg viewBox="0 0 24 24"><path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.8 1.9L22 18l-2.2 1.1L19 21l-.8-1.9L16 18l2.2-1.1z"/></svg>Prompt enhance</button>
-              <span><b id="charCount">95</b>/1000</span>
+              <span><b id="charCount">95</b>/100000</span>
             </div>
           </div>
 
@@ -112,13 +112,14 @@
             <div class="scene-strip" id="sceneStrip" hidden></div>
           </div>
           <div class="export-row">
-            <button id="exportBtn" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Export</button>
+            <button id="exportAudioBtn" disabled>Audio</button>
+            <button id="exportBtn" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>Video</button>
           </div>
         </section>
       </div>
     </main>
 
     <div class="toast" id="toast"></div>
-    <script src="app.js?v=20261212b"></script>
+    <script src="app.js?v=20261212c"></script>
   </body>
 </html>

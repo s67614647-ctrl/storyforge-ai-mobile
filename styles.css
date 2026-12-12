@@ -96,6 +96,7 @@ button { cursor: pointer; }
 .empty-preview h3 { color:#717581;font-size:14px;margin:0 0 6px; }.empty-preview p { font-size:12px;line-height:1.6;margin:0; }
 .export-row { height:44px;display:flex;justify-content:flex-end;align-items:flex-end; }
 .export-row button { height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#777b88;padding:0 12px;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700; }
+.export-row { gap:8px; }
 .export-row button:disabled { opacity:.55;cursor:not-allowed; }.export-row svg { width:16px;fill:none;stroke:currentColor;stroke-width:1.8; }
 .video-result { width:100%;border-radius:12px;overflow:hidden;background:#111;box-shadow:0 16px 40px #1f243025; }
 .preview-stage { position:relative; }
